@@ -197,8 +197,13 @@ export const testCasesApi = {
 // ── Generation endpoints ───────────────────────────────────────────────────
 
 export const generationApi = {
-  fromJira: (projectId: string, issueKey: string) =>
-    api.post<GenerationJob>('/generation/from-jira/', { project: projectId, issue_key: issueKey }).then(r => r.data),
+  fromJira: (projectId: string, issueKey: string, codeFilePath?: string, codeContext?: string) =>
+    api.post<GenerationJob>('/generation/from-jira/', {
+      project: projectId,
+      issue_key: issueKey,
+      code_file_path: codeFilePath,
+      code_context: codeContext
+    }).then(r => r.data),
   fromDiff: (projectId: string, prUrl: string) =>
     api.post<GenerationJob>('/generation/from-diff/', { project: projectId, pr_url: prUrl }).then(r => r.data),
   getJob: (id: string) => api.get<GenerationJob>(`/generation-jobs/${id}/`).then(r => r.data),

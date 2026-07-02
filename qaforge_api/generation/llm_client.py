@@ -70,6 +70,8 @@ JIRA_GENERATION_PROMPT = """Generate comprehensive test cases for this Jira {iss
 
 {page_schema_section}
 
+{code_context_section}
+
 Identify and generate a focused set of the most important test cases (maximum 5-6 total) to cover the requirements comprehensively without exceeding token limits. Do not generate minor variations or redundant cases.
 
 Generate test cases covering:
@@ -124,14 +126,24 @@ class BaseProvider(ABC):
         """Call the provider API and return raw text response."""
         ...
 
-    def generate_from_jira(self, issue_data: dict, page_schema_text: str = '') -> list[dict]:
+    def generate_from_jira(self, issue_data: dict, page_schema_text: str = '', code_content: str = '') -> list[dict]:
         """Public entry: Jira issue dict → list of validated test case dicts.
 
         Args:
             issue_data: Parsed Jira issue fields.
             page_schema_text: Optional pre-formatted DOM schema string from PageInspector.
                               If provided, injected into the prompt so LLM uses real selectors.
+            code_content: Optional string containing source code file context.
         """
+        code_section = ''
+        if code_content:
+            code_section = (
+                "## CODE IMPLEMENTATION CONTEXT\n\n"
+                "Analyze this source code to identify precise validation rules, "
+                "constraints, error handling paths, and UI classes:\n\n"
+                f"```\n{code_content}\n```"
+            )
+
         prompt = JIRA_GENERATION_PROMPT.format(
             issue_type=issue_data.get('issue_type', 'Task'),
             issue_key=issue_data.get('key', ''),
@@ -142,6 +154,7 @@ class BaseProvider(ABC):
             labels=', '.join(issue_data.get('labels', [])) or 'none',
             linked_issues=json.dumps(issue_data.get('linked_issues', []), indent=2) or '[]',
             page_schema_section=page_schema_text or '',
+            code_context_section=code_section,
         )
 
         last_error: Exception = LLMClientError("No attempts made")

@@ -12,6 +12,8 @@ const GenerateModal: React.FC<{
 }> = ({ projects, onClose, onSuccess }) => {
   const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [issueKey, setIssueKey] = useState('');
+  const [codeFilePath, setCodeFilePath] = useState('');
+  const [codeContext, setCodeContext] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -21,7 +23,12 @@ const GenerateModal: React.FC<{
     setLoading(true);
     setError('');
     try {
-      const job = await generationApi.fromJira(projectId, issueKey.trim());
+      const job = await generationApi.fromJira(
+        projectId,
+        issueKey.trim(),
+        codeFilePath.trim() || undefined,
+        codeContext.trim() || undefined
+      );
       onSuccess(job);
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Generation failed. Check Jira configuration.');
@@ -32,7 +39,7 @@ const GenerateModal: React.FC<{
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
         <div className="modal-header">
           <h2 className="modal-title">
             <Zap size={20} style={{ display: 'inline', marginRight: 8, color: 'var(--color-primary)' }} />
@@ -42,7 +49,7 @@ const GenerateModal: React.FC<{
         </div>
 
         <p className="text-muted text-sm mb-6">
-          Claude will analyze the Jira ticket and generate draft test cases. You'll review them before they become runnable.
+          Claude will analyze the Jira ticket, optional codebase code files, and custom context to generate draft test cases.
         </p>
 
         {error && <div className="alert alert-error mb-4">{error}</div>}
@@ -72,6 +79,30 @@ const GenerateModal: React.FC<{
               style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.05em' }}
             />
             <span className="form-hint">The ticket key from your Jira project (e.g. PROJECT-123)</span>
+          </div>
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Codebase File Path <span className="text-muted">(Optional)</span></label>
+            <input
+              className="form-input"
+              value={codeFilePath}
+              onChange={e => setCodeFilePath(e.target.value)}
+              placeholder="e.g. qaforge_web/src/pages/NewRunPage.tsx or absolute path"
+              style={{ fontFamily: 'var(--font-mono)' }}
+            />
+            <span className="form-hint">Path to the feature's source code file for code-aware test logic.</span>
+          </div>
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Manual Code Context / Constraints <span className="text-muted">(Optional)</span></label>
+            <textarea
+              className="form-input"
+              rows={4}
+              value={codeContext}
+              onChange={e => setCodeContext(e.target.value)}
+              placeholder="Paste a code snippet, validation criteria, or custom constraints to guide the positive/negative test generation..."
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}
+            />
           </div>
 
           <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 8 }}>

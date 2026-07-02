@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=5)
-def generate_from_jira(self, job_id: str):
+def generate_from_jira(self, job_id: str, code_file_path: str = '', code_context: str = ''):
     """
     Celery task: fetch Jira ticket → inspect live pages → call LLM → save draft TestCases.
 
@@ -86,11 +86,36 @@ def generate_from_jira(self, job_id: str):
             # Page inspection is best-effort — never block test generation
             logger.warning(f"[job:{job_id}] Page inspection failed (non-fatal): {inspect_exc}")
 
-        # ── 3. Generate test cases via LLM with real DOM schema ────────────────
+        # ── 3. Load optional codebase code context ─────────────────────────────
+        code_content = ''
+        if code_file_path:
+            import os
+            from pathlib import Path
+            resolved_path = Path(code_file_path)
+            if not resolved_path.is_absolute():
+                resolved_path = Path(dj_settings.BASE_DIR) / code_file_path
+
+            if resolved_path.exists() and resolved_path.is_file():
+                try:
+                    code_content = resolved_path.read_text(encoding='utf-8')
+                    logger.info(f"[job:{job_id}] Loaded code file: {resolved_path}")
+                except Exception as file_exc:
+                    logger.warning(f"[job:{job_id}] Failed to read code file {resolved_path}: {file_exc}")
+            else:
+                logger.warning(f"[job:{job_id}] Code file path does not exist or is not a file: {resolved_path}")
+
+        if code_context:
+            code_content = f"{code_content}\n\nManual Code/Function Context:\n{code_context}".strip()
+
+        # ── 4. Generate test cases via LLM with real DOM schema ────────────────
         provider_name = getattr(dj_settings, 'LLM_PROVIDER', 'anthropic')
         logger.info(f"[job:{job_id}] Calling LLM provider '{provider_name}' for generation")
         llm = get_llm_client()
-        raw_cases = llm.generate_from_jira(issue_data, page_schema_text=page_schema_text)
+        raw_cases = llm.generate_from_jira(
+            issue_data,
+            page_schema_text=page_schema_text,
+            code_content=code_content
+        )
 
         # Store which provider + model was used for traceability
         job.model_version = f"{provider_name}/{getattr(dj_settings, 'LLM_MODEL', '') or 'default'}"

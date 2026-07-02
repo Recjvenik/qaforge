@@ -22,6 +22,8 @@ class GenerateFromJiraView(APIView):
 
         project_id = request.data.get('project')
         issue_key = request.data.get('issue_key', '').strip().upper()
+        code_file_path = request.data.get('code_file_path', '').strip()
+        code_context = request.data.get('code_context', '').strip()
 
         if not project_id or not issue_key:
             return Response(
@@ -40,7 +42,11 @@ class GenerateFromJiraView(APIView):
             source_ref=issue_key,
         )
 
-        generate_from_jira.delay(str(job.id))
+        generate_from_jira.delay(
+            str(job.id),
+            code_file_path=code_file_path,
+            code_context=code_context
+        )
 
         return Response(GenerationJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
 
