@@ -91,7 +91,7 @@ Respond with ONLY this JSON structure:
       "priority": "high" | "medium" | "low",
       "preconditions": ["string"],
       "required_test_data": [
-        {{"key": "string", "type": "string" | "secret" | "enum", "options": ["string"], "secret": false, "description": "string"}}
+        {{"key": "string", "type": "string" | "secret" | "enum", "options": ["string"], "secret": false, "default": "string", "description": "string"}}
       ],
       "steps": [
         {{"action": "...", ...}}

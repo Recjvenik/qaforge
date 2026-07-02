@@ -146,14 +146,26 @@ def execute_run(self, run_id: str):
 
                 # Build env vars for subprocess (secrets injected here, not written to disk)
                 env_vars = {
-                    'QF_API_BASE_URL': env.base_api_url,
-                    'QF_APP_BASE_URL': env.base_app_url,
+                    'QF_API_BASE_URL': env.base_api_url.rstrip('/') if env.base_api_url else '',
+                    'QF_APP_BASE_URL': env.base_app_url.rstrip('/') if env.base_app_url else '',
                 }
                 for td in (tc.required_test_data or []):
                     key = td['key']
                     env_var = f'QF_{key.upper()}'
+                    # Try to resolve value from credentials, then testcase default, then fallback settings
+                    val = None
                     if key in cred_data:
-                        env_vars[env_var] = str(cred_data[key])
+                        val = cred_data[key]
+                    else:
+                        val = td.get('default')
+                        if val is None:
+                            val = getattr(settings, key.upper(), None)
+                            if val is None and not key.lower().startswith('admin_'):
+                                val = getattr(settings, f'ADMIN_{key.upper()}', None)
+                    
+                    if val is not None:
+                        env_vars[env_var] = str(val)
+
 
                 # Execute
                 if runner_type == 'pytest':

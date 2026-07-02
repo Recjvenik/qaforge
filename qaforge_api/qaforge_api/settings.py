@@ -148,6 +148,8 @@ ADMIN_USERNAME = config('QF_ADMIN_USERNAME', default='himanshu.meshram@careers36
 ADMIN_PASSWORD = config('QF_ADMIN_PASSWORD', default='admin@123')
 
 
+
+
 # Encryption key for credential sets
 SECRET_ENCRYPTION_KEY = config('SECRET_ENCRYPTION_KEY', default='')
 
