@@ -75,6 +75,7 @@ def _run_playwright(script_path: Path, env_vars: dict, run_dir: Path) -> tuple[b
     cmd = [
         npx_path, 'playwright', 'test',
         str(script_path),
+        '--headed',
         '--reporter=line',
         f'--output={run_dir}',
     ]
@@ -158,10 +159,15 @@ def execute_run(self, run_id: str):
                         val = cred_data[key]
                     else:
                         val = td.get('default')
-                        if val is None:
+                        if val in [None, 'superadmin', 'admin', 'username', 'email', '']:
                             val = getattr(settings, key.upper(), None)
-                            if val is None and not key.lower().startswith('admin_'):
+                            if val is None:
                                 val = getattr(settings, f'ADMIN_{key.upper()}', None)
+                            if val is None:
+                                if 'username' in key.lower() or 'email' in key.lower():
+                                    val = getattr(settings, 'ADMIN_USERNAME', None)
+                                elif 'password' in key.lower():
+                                    val = getattr(settings, 'ADMIN_PASSWORD', None)
                     
                     if val is not None:
                         env_vars[env_var] = str(val)

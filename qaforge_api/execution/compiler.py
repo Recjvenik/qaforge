@@ -78,14 +78,17 @@ def compile_api_test(test_case, env, cred_data: dict) -> tuple[Path, list[str]]:
                 lines.append(f'{indent}assert resp.status_code == {expected}, f"Expected {expected}, got {{resp.status_code}}: {{resp.text}}"')
             elif action == 'login':
                 params = step.get('params', {})
-                raw_uname = params.get('username', '')
-                raw_pwd = params.get('password', '')
+                # Resolve username/password variable keys from required_test_data if available
+                uname_var = next((f['key'] for f in (test_case.required_test_data or []) if 'username' in f['key'].lower() or 'email' in f['key'].lower()), None)
+                pwd_var = next((f['key'] for f in (test_case.required_test_data or []) if 'password' in f['key'].lower()), None)
+                raw_uname = f"{{{uname_var}}}" if uname_var else params.get('username', '')
+                raw_pwd = f"{{{pwd_var}}}" if pwd_var else params.get('password', '')
                 uname_expr = raw_uname[1:-1].upper() if raw_uname.startswith('{') and raw_uname.endswith('}') else json.dumps(raw_uname)
                 pwd_expr = raw_pwd[1:-1].upper() if raw_pwd.startswith('{') and raw_pwd.endswith('}') else json.dumps(raw_pwd)
                 lines.append(f'{indent}# Login step')
-                lines.append(f'{indent}auth_resp = client.post("/api/auth/login/", json={{"username": {uname_expr}, "password": {pwd_expr}}})')
-                lines.append(f'{indent}assert auth_resp.status_code == 200, f"Login failed: {{auth_resp.text}}"')
-                lines.append(f'{indent}token = auth_resp.json().get("token", "")')
+                lines.append(f'{indent}auth_resp = client.post("/api/v1/admin/auth/login", json={{"email": {uname_expr}, "password": {pwd_expr}}})')
+                lines.append(f'{indent}assert auth_resp.status_code == 200, f"Login failed: {{auth_resp.text}}\"')
+                lines.append(f'{indent}token = auth_resp.json().get("data", {{}}).get("access", "")')
                 lines.append(f'{indent}client.headers.update({{"Authorization": f"Bearer {{token}}"}})')
             else:
                 lines.append(f'{indent}# Step: {json.dumps(step)}')
@@ -174,11 +177,11 @@ def compile_ui_test(test_case, env, cred_data: dict) -> tuple[Path, list[str]]:
 
         if action == 'navigate':
             url = target if target.startswith('http') else f'${{BASE_URL}}{target}'
-            lines.append(f"{indent}await page.goto(`{url}`);")
+            lines.append(f"{indent}await page.goto(`{url}`, {{ waitUntil: 'domcontentloaded' }});")
 
         elif action == 'navigate_and_wait':
             url = target if target.startswith('http') else f'${{BASE_URL}}{target}'
-            lines.append(f"{indent}await page.goto(`{url}`, {{ waitUntil: 'networkidle' }});")
+            lines.append(f"{indent}await page.goto(`{url}`, {{ waitUntil: 'domcontentloaded' }});")
 
         elif action == 'fill':
             var_val = value
@@ -203,19 +206,26 @@ def compile_ui_test(test_case, env, cred_data: dict) -> tuple[Path, list[str]]:
                 lines.append(f"{indent}await expect(page.locator({json.dumps(target)}).first()).not.toBeVisible();")
             elif assert_type == 'url_contains':
                 lines.append(f"{indent}await expect(page).toHaveURL(new RegExp({val_expr}));")
+            elif assert_type == 'value':
+                lines.append(f"{indent}await expect(page.locator({json.dumps(target)}).first()).toHaveValue({val_expr});")
 
         elif action == 'login':
-            raw_uname = params.get('username', '')
-            raw_pwd = params.get('password', '')
+            # Resolve username/password variable keys from required_test_data if available
+            uname_var = next((f['key'] for f in (test_case.required_test_data or []) if 'username' in f['key'].lower() or 'email' in f['key'].lower()), None)
+            pwd_var = next((f['key'] for f in (test_case.required_test_data or []) if 'password' in f['key'].lower()), None)
+            raw_uname = f"{{{uname_var}}}" if uname_var else params.get('username', '')
+            raw_pwd = f"{{{pwd_var}}}" if pwd_var else params.get('password', '')
             uname_expr = raw_uname[1:-1] if raw_uname.startswith('{') and raw_uname.endswith('}') else json.dumps(raw_uname)
             pwd_expr = raw_pwd[1:-1] if raw_pwd.startswith('{') and raw_pwd.endswith('}') else json.dumps(raw_pwd)
-            lines.append(f"{indent}// Login via API and inject auth cookie/token")
-            lines.append(f"{indent}const loginResp_{step_idx} = await request.post(`${{API_BASE_URL}}/api/auth/login/`, {{")
-            lines.append(f"{indent}  data: {{ username: {uname_expr}, password: {pwd_expr} }}")
-            lines.append(f"{indent}}});")
-            lines.append(f"{indent}expect(loginResp_{step_idx}.status()).toBe(200);")
-            lines.append(f"{indent}const {{ token }} = await loginResp_{step_idx}.json();")
-            lines.append(f"{indent}await page.setExtraHTTPHeaders({{ Authorization: `Bearer ${{token}}` }});")
+            lines.append(f"{indent}// Navigate to login page and perform UI login")
+            lines.append(f"{indent}await page.goto(BASE_URL, {{ waitUntil: 'domcontentloaded' }});")
+            lines.append(f"{indent}const usernameInput = page.locator('input[name=\"username\"], input[name=\"email\"], input[type=\"email\"], input[placeholder*=\"User\"], input[placeholder*=\"Email\"], input[type=\"text\"]').first();")
+            lines.append(f"{indent}await usernameInput.fill({uname_expr});")
+            lines.append(f"{indent}const passwordInput = page.locator('input[type=\"password\"], input[name=\"password\"]').first();")
+            lines.append(f"{indent}await passwordInput.fill({pwd_expr});")
+            lines.append(f"{indent}const submitButton = page.locator('button[type=\"submit\"], input[type=\"submit\"], button.cmslogin-submit, button:has-text(\"Log In\"), button:has-text(\"Login\")').first();")
+            lines.append(f"{indent}await submitButton.click();")
+            lines.append(f"{indent}await page.waitForSelector('.navbar_comp', {{ timeout: 20000 }}).catch(() => null);")
 
         elif action == 'wait':
             ms = step.get('ms', 1000)

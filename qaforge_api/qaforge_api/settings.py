@@ -143,7 +143,7 @@ JIRA_USER_EMAIL = config('JIRA_USER_EMAIL', default='')
 JIRA_API_TOKEN = config('JIRA_API_TOKEN', default='')
 
 # Fallbacks for Page Inspector and test execution
-APP_BASE_URL = config('QF_APP_BASE_URL', default='https://deb.careers360.de')
+APP_BASE_URL = config('QF_APP_BASE_URL', default='https://www.careers360.de')
 ADMIN_USERNAME = config('QF_ADMIN_USERNAME', default='himanshu.meshram@careers360.com')
 ADMIN_PASSWORD = config('QF_ADMIN_PASSWORD', default='admin@123')
 

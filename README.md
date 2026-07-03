@@ -101,8 +101,7 @@ Open http://localhost:5173
 To run UI/e2e tests, Node.js and Playwright must be installed on the same machine as the worker:
 ```bash
 npm install -g playwright
-playwright install chromium
-```
+CELERY_TASK_ALWAYS_EAGER```
 
 ---
 
